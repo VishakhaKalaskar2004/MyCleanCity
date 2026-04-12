@@ -1,0 +1,70 @@
+MyCleanCity — Feature History
+==============================
+
+1. Authentication (Login / Signup)
+   - JWT-based login and registration for CITIZEN, WORKER, and ADMIN roles
+   - Session restored from localStorage token on page load
+   - Fixed AuthContext.js: removed hardcoded mock demo user that was blocking login
+   - Removed fake "Demo Role Switcher" from Navbar
+   - Correct error messages mapped from backend responses
+
+2. Role-Based Access Control
+   - Three roles: CITIZEN, WORKER, ADMIN
+   - Route-level middleware (authenticateToken, requireCitizen, requireWorker)
+   - Each role sees a different dashboard and has different API permissions
+
+3. Complaint Submission (Citizen)
+   - Citizens submit complaints with title, description, GPS coordinates, address, and an image
+   - Image is processed with Sharp (resized to max 1200x1200, converted to JPEG)
+   - SHA-256 hash generated from the raw image buffer for duplicate detection
+   - 10 reward points awarded to the citizen on successful submission
+   - Reward history recorded in the database
+
+4. AI Garbage Detection
+   - MobileNetV2-based Keras model served as a standalone Python Flask service (port 5001)
+   - Image sent to ML service; sigmoid score > 0.5 = garbage detected
+   - Clean images are rejected with popup: "Invalid Complaint — Image doesn't contain garbage"
+   - If ML service is unavailable, image is rejected (fail-safe, not fail-open)
+   - Severity score from the model sets the complaint priority (1–5)
+
+5. Duplicate Complaint Detection
+   - Layer 1 — Image hash: SHA-256 of the uploaded image compared against existing imageHash values
+     → Exact duplicate images are rejected immediately (HTTP 409)
+   - Layer 2 — Location proximity: Haversine formula checks if any active complaint exists within 50 metres
+     → Bounding-box pre-filter on (latitude, longitude) index narrows candidates efficiently
+     → Exact distance computed for each candidate; complaints ≤ 50m are rejected (HTTP 409)
+   - Duplicate complaints are never stored in the database
+   - Response includes the existing complaint's ID, title, status, and distance in metres
+   - No new dependencies — Haversine implemented in pure JavaScript
+
+6. Admin Dashboard
+   - Admins see all complaints with status, citizen info, and images
+   - Fixed Prisma relation names (beforeImages/afterImages → beforeAfterImages)
+   - Admins can assign a worker to any PENDING complaint
+   - Assignment changes status: PENDING → ASSIGNED
+
+7. Worker Dashboard
+   - Workers see complaints assigned to them
+   - Can update status: ASSIGNED → IN_PROGRESS → RESOLVED
+   - Can upload before/after images to document resolution
+
+8. Complaint Status Lifecycle
+   - PENDING → ASSIGNED → IN_PROGRESS → RESOLVED (or REJECTED at any stage by admin)
+   - Status changes recorded in admin_actions table with notes
+
+9. Before / After Image Upload
+   - Workers upload "before" images when starting work and "after" images on completion
+   - Images stored in uploads/before-after/ with unique timestamped filenames
+
+10. Feedback & Ratings
+    - Citizens can submit a 1–5 star rating with an optional comment after a complaint is resolved
+    - Feedback stored per complaint in the feedbacks table
+
+11. Reward / Points System
+    - Citizens earn 10 points on valid complaint submission
+    - Points tracked in the users table
+    - Full reward history stored in reward_history table
+
+12. Database Indexing
+    - Composite index on complaints(latitude, longitude) for fast location-based queries
+    - Unique constraint on complaints(imageHash) for O(1) image duplicate lookup
