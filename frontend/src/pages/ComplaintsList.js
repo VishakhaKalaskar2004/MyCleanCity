@@ -47,10 +47,6 @@ const ComplaintsList = () => {
     { value: 'status', label: 'Status' }
   ];
 
-  useEffect(() => {
-    fetchComplaints();
-  }, [fetchComplaints]);
-
   const fetchComplaints = useCallback(async () => {
     try {
       setLoading(true);
@@ -78,6 +74,10 @@ const ComplaintsList = () => {
       setLoading(false);
     }
   }, [filters, pagination.currentPage]);
+
+  useEffect(() => {
+    fetchComplaints();
+  }, [fetchComplaints]);
 
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({

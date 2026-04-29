@@ -5,6 +5,7 @@ import CameraCapture from '../components/CameraCapture';
 import MapComponent from '../components/MapComponent';
 import LoadingSpinner from '../components/LoadingSpinner';
 import toast from 'react-hot-toast';
+import EXIF from 'exif-js';
 import { 
   Camera, 
   Upload, 
@@ -109,6 +110,45 @@ const SubmitComplaint = () => {
     }
   };
 
+  // Extract GPS data from image EXIF
+  const extractGPSFromImage = (file) => {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          EXIF.getData(img, function() {
+            const lat = EXIF.getTag(this, "GPSLatitude");
+            const latRef = EXIF.getTag(this, "GPSLatitudeRef");
+            const lon = EXIF.getTag(this, "GPSLongitude");
+            const lonRef = EXIF.getTag(this, "GPSLongitudeRef");
+
+            if (lat && lon) {
+              // Convert GPS coordinates to decimal
+              const latDecimal = convertDMSToDD(lat[0], lat[1], lat[2], latRef);
+              const lonDecimal = convertDMSToDD(lon[0], lon[1], lon[2], lonRef);
+              
+              resolve({ lat: latDecimal, lng: lonDecimal });
+            } else {
+              resolve(null);
+            }
+          });
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  };
+
+  // Convert GPS coordinates from DMS (Degrees, Minutes, Seconds) to Decimal Degrees
+  const convertDMSToDD = (degrees, minutes, seconds, direction) => {
+    let dd = degrees + minutes / 60 + seconds / 3600;
+    if (direction === "S" || direction === "W") {
+      dd = dd * -1;
+    }
+    return dd;
+  };
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
@@ -125,14 +165,30 @@ const SubmitComplaint = () => {
     }
   };
 
-  const handleImageCapture = (file) => {
+  const handleImageCapture = async (file) => {
     setSelectedImage(file);
     setImagePreview(URL.createObjectURL(file));
     setShowCamera(false);
+    
+    // Try to extract GPS from image
+    const gpsData = await extractGPSFromImage(file);
+    if (gpsData) {
+      toast.success('Location extracted from image!');
+      setSelectedLocation(gpsData);
+      setFormData(prev => ({
+        ...prev,
+        latitude: gpsData.lat,
+        longitude: gpsData.lng
+      }));
+      reverseGeocode(gpsData.lat, gpsData.lng);
+    } else {
+      toast.info('No GPS data in image. Please select location manually.');
+    }
+    
     setStep(2); // Move to location step
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const file = e.target.files[0];
     if (file) {
       // Validate file type
@@ -149,6 +205,22 @@ const SubmitComplaint = () => {
       
       setSelectedImage(file);
       setImagePreview(URL.createObjectURL(file));
+      
+      // Try to extract GPS from image
+      const gpsData = await extractGPSFromImage(file);
+      if (gpsData) {
+        toast.success('Location extracted from image!');
+        setSelectedLocation(gpsData);
+        setFormData(prev => ({
+          ...prev,
+          latitude: gpsData.lat,
+          longitude: gpsData.lng
+        }));
+        reverseGeocode(gpsData.lat, gpsData.lng);
+      } else {
+        toast.info('No GPS data in image. Please select location manually.');
+      }
+      
       setStep(2); // Move to location step
     }
   };

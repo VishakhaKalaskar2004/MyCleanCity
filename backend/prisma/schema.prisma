@@ -6,22 +6,8 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
-}
-
-enum UserRole {
-  CITIZEN
-  WORKER
-  ADMIN
-}
-
-enum ComplaintStatus {
-  PENDING
-  ASSIGNED
-  IN_PROGRESS
-  RESOLVED
-  REJECTED
 }
 
 model User {
@@ -30,7 +16,7 @@ model User {
   password  String
   name      String
   phone     String?
-  role      UserRole @default(CITIZEN)
+  role      String   @default("CITIZEN")
   points    Int      @default(0)
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now())
@@ -55,7 +41,7 @@ model Complaint {
   latitude    Float
   longitude   Float
   address     String?
-  status      ComplaintStatus @default(PENDING)
+  status      String          @default("PENDING")
   priority    Int             @default(1) // 1-5 scale
   citizenId   String
   createdAt   DateTime        @default(now())

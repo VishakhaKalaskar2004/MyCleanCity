@@ -27,10 +27,6 @@ const ComplaintDetail = () => {
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [feedback, setFeedback] = useState({ rating: 5, comment: '' });
 
-  useEffect(() => {
-    fetchComplaint();
-  }, [fetchComplaint]);
-
   const fetchComplaint = useCallback(async () => {
     try {
       setLoading(true);
@@ -44,6 +40,10 @@ const ComplaintDetail = () => {
       setLoading(false);
     }
   }, [id, navigate]);
+
+  useEffect(() => {
+    fetchComplaint();
+  }, [fetchComplaint]);
 
   const handleStatusUpdate = async (newStatus, notes = '') => {
     try {
